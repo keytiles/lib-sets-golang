@@ -1,4 +1,4 @@
-package ktsets
+package kt_sets
 
 // Takes arbitrary number of Sets as argument and returns a new Set which is the union of the given ones.
 // If no sets are sent as arguments then returns an empty set

@@ -1,8 +1,9 @@
-package ktsets
+package kt_sets
 
 import (
 	"testing"
 
+	"github.com/keytiles/lib-sets-golang/v2/pkg/kt_sets"
 	"github.com/stretchr/testify/require"
 )
 
@@ -14,8 +15,8 @@ func TestSetEquals(t *testing.T) {
 	*/
 
 	// ---- GIVEN
-	emptySet1 := NewSet[string]()
-	emptySet2 := NewSetWithCapacity[string](100)
+	emptySet1 := kt_sets.NewSet[string]()
+	emptySet2 := kt_sets.NewSetWithCapacity[string](100)
 
 	// ---- WHEN-THEN cases
 	// reflexivity
@@ -30,8 +31,8 @@ func TestSetEquals(t *testing.T) {
 	*/
 
 	// ---- GIVEN
-	set1 := NewSet[string]("a", "b", "c")
-	set2 := NewSetWithCapacity[string](100, "c", "a", "b")
+	set1 := kt_sets.NewSet("a", "b", "c")
+	set2 := kt_sets.NewSetWithCapacity[string](100, "c", "a", "b")
 
 	// ---- WHEN-THEN cases
 	// reflexivity
@@ -45,8 +46,8 @@ func TestSetEquals(t *testing.T) {
 	*/
 
 	// ---- GIVEN
-	set1 = NewSet[string]("a", "b", "c")
-	set2 = NewSetWithCapacity[string](100, "c", "a", "d")
+	set1 = kt_sets.NewSet("a", "b", "c")
+	set2 = kt_sets.NewSetWithCapacity[string](100, "c", "a", "d")
 
 	// ---- WHEN-THEN cases
 	// reflexivity
@@ -60,12 +61,12 @@ func TestSetEquals(t *testing.T) {
 func TestSetBasicAddAndRemoveAndSize(t *testing.T) {
 
 	// ---- GIVEN
-	set := NewSet[string]("a", "b", "c")
+	set := kt_sets.NewSet("a", "b", "c")
 
 	// ---- WHEN
 	wasRemoved := set.Remove("b")
 	// ---- THEN
-	require.True(t, set.Equals(NewSet[string]("a", "c")))
+	require.True(t, set.Equals(kt_sets.NewSet("a", "c")))
 	require.True(t, wasRemoved)
 	require.Equal(t, 2, set.Size())
 
@@ -73,7 +74,7 @@ func TestSetBasicAddAndRemoveAndSize(t *testing.T) {
 	// removing again - should not matter
 	wasRemoved = set.Remove("b")
 	// ---- THEN
-	require.True(t, set.Equals(NewSet[string]("c", "a")))
+	require.True(t, set.Equals(kt_sets.NewSet("c", "a")))
 	require.False(t, wasRemoved)
 	require.Equal(t, 2, set.Size())
 
@@ -81,7 +82,7 @@ func TestSetBasicAddAndRemoveAndSize(t *testing.T) {
 	// adding back
 	wasAdded := set.Add("b")
 	// ---- THEN
-	require.True(t, set.Equals(NewSet[string]("a", "b", "c")))
+	require.True(t, set.Equals(kt_sets.NewSet("a", "b", "c")))
 	require.True(t, wasAdded)
 	require.Equal(t, 3, set.Size())
 
@@ -89,7 +90,7 @@ func TestSetBasicAddAndRemoveAndSize(t *testing.T) {
 	// adding back again - should not matter
 	wasAdded = set.Add("b")
 	// ---- THEN
-	require.True(t, set.Equals(NewSet[string]("a", "b", "c")))
+	require.True(t, set.Equals(kt_sets.NewSet("a", "b", "c")))
 	require.False(t, wasAdded)
 	require.Equal(t, 3, set.Size())
 
@@ -98,20 +99,20 @@ func TestSetBasicAddAndRemoveAndSize(t *testing.T) {
 func TestSetMultipleAdd(t *testing.T) {
 
 	// ---- GIVEN
-	set := NewSetWithCapacity[string](100, "a", "b", "c")
+	set := kt_sets.NewSetWithCapacity[string](100, "a", "b", "c")
 
 	// ---- WHEN
 	// adding multiple elements
 	howManyWasAdded := set.AddAll("b", "d", "a", "e")
 	// ---- THEN
-	require.True(t, set.Equals(NewSet[string]("a", "b", "c", "d", "e")))
+	require.True(t, set.Equals(kt_sets.NewSet("a", "b", "c", "d", "e")))
 	require.Equal(t, 2, howManyWasAdded)
 
 	// ---- WHEN
 	// adding existings
 	howManyWasAdded = set.AddAll("a", "b")
 	// ---- THEN
-	require.True(t, set.Equals(NewSet[string]("a", "b", "c", "d", "e")))
+	require.True(t, set.Equals(kt_sets.NewSet("a", "b", "c", "d", "e")))
 	require.Equal(t, 0, howManyWasAdded)
 
 }
@@ -119,20 +120,20 @@ func TestSetMultipleAdd(t *testing.T) {
 func TestSetMultipleRemove(t *testing.T) {
 
 	// ---- GIVEN
-	set := NewSet[string]("a", "b", "c")
+	set := kt_sets.NewSet("a", "b", "c")
 
 	// ---- WHEN
 	// adding multiple elements
 	howManyWasRemoved := set.RemoveAll("b", "d", "a", "e")
 	// ---- THEN
-	require.True(t, set.Equals(NewSet[string]("c")))
+	require.True(t, set.Equals(kt_sets.NewSet("c")))
 	require.Equal(t, 2, howManyWasRemoved)
 
 	// ---- WHEN
 	// adding existings
 	howManyWasRemoved = set.RemoveAll("a", "b")
 	// ---- THEN
-	require.True(t, set.Equals(NewSet[string]("c")))
+	require.True(t, set.Equals(kt_sets.NewSet("c")))
 	require.Equal(t, 0, howManyWasRemoved)
 
 }
@@ -140,13 +141,13 @@ func TestSetMultipleRemove(t *testing.T) {
 func TestSetClear(t *testing.T) {
 
 	// ---- GIVEN
-	set := NewSet[string]("a", "b", "c")
+	set := kt_sets.NewSet("a", "b", "c")
 
 	// ---- WHEN
 	// adding multiple elements
 	set.Clear()
 	// ---- THEN
-	require.True(t, set.Equals(NewSet[string]()))
+	require.True(t, set.Equals(kt_sets.NewSet[string]()))
 	require.Equal(t, 0, set.Size())
 
 }
@@ -154,13 +155,13 @@ func TestSetClear(t *testing.T) {
 func TestSetRetainsAll(t *testing.T) {
 
 	// ---- GIVEN
-	set := NewSetWithCapacity[string](100, "a", "b", "c", "d")
+	set := kt_sets.NewSetWithCapacity[string](100, "a", "b", "c", "d")
 
 	// ---- WHEN
 	// retaining multiple elements
 	howManyWasRemoved, howManyWasRetained := set.RetainsAll("b", "d", "a", "e")
 	// ---- THEN
-	require.True(t, set.Equals(NewSet[string]("a", "b", "d")))
+	require.True(t, set.Equals(kt_sets.NewSet("a", "b", "d")))
 	require.Equal(t, 3, howManyWasRetained)
 	require.Equal(t, 1, howManyWasRemoved)
 
@@ -169,7 +170,7 @@ func TestSetRetainsAll(t *testing.T) {
 func TestSetCloning(t *testing.T) {
 
 	// ---- GIVEN
-	set := NewSet[string]("a", "b", "c")
+	set := kt_sets.NewSet("a", "b", "c")
 	// ---- WHEN
 	clonedSet := set.Clone()
 	// ---- THEN
@@ -180,7 +181,7 @@ func TestSetCloning(t *testing.T) {
 	clonedSet.Remove("b")
 	// ---- THEN
 	require.False(t, set.Equals(clonedSet))
-	require.True(t, set.Equals(NewSet("a", "b", "c")))
+	require.True(t, set.Equals(kt_sets.NewSet("a", "b", "c")))
 
 	// ---- WHEN
 	// testing the clone with capacity
@@ -193,51 +194,51 @@ func TestSetCloning(t *testing.T) {
 func TestSetUnion(t *testing.T) {
 
 	// ---- GIVEN
-	set1 := NewSet[string]("a", "b", "c")
-	set2 := NewSet[string]("c", "d", "e")
+	set1 := kt_sets.NewSet("a", "b", "c")
+	set2 := kt_sets.NewSet("c", "d", "e")
 
 	// reflexivity
 	// ---- WHEN
 	set1.Union(set1)
 	// ---- THEN
 	// set1 not changed
-	require.True(t, set1.Equals(NewSet("a", "b", "c")))
+	require.True(t, set1.Equals(kt_sets.NewSet("a", "b", "c")))
 
 	// ---- WHEN
 	set1.Union(set2)
 	// ---- THEN
 	// set2 not changed
-	require.True(t, set2.Equals(NewSet("c", "d", "e")))
-	require.True(t, set1.Equals(NewSet("a", "b", "c", "d", "e")))
+	require.True(t, set2.Equals(kt_sets.NewSet("c", "d", "e")))
+	require.True(t, set1.Equals(kt_sets.NewSet("a", "b", "c", "d", "e")))
 }
 
 func TestSetIntersection(t *testing.T) {
 
 	// ---- GIVEN
-	set1 := NewSet[string]("a", "b", "c")
-	set2 := NewSet[string]("c", "d", "e")
+	set1 := kt_sets.NewSet("a", "b", "c")
+	set2 := kt_sets.NewSet("c", "d", "e")
 
 	// reflexivity
 	// ---- WHEN
 	set1.Intersect(set1)
 	// ---- THEN
 	// set1 not changed
-	require.True(t, set1.Equals(NewSet("a", "b", "c")))
+	require.True(t, set1.Equals(kt_sets.NewSet("a", "b", "c")))
 
 	// ---- WHEN
 	set1.Intersect(set2)
 	// ---- THEN
 	// set2 not changed
-	require.True(t, set2.Equals(NewSet("c", "d", "e")))
-	require.True(t, set1.Equals(NewSet("c")))
+	require.True(t, set2.Equals(kt_sets.NewSet("c", "d", "e")))
+	require.True(t, set1.Equals(kt_sets.NewSet("c")))
 
 }
 
 func TestSetSubtract(t *testing.T) {
 
 	// ---- GIVEN
-	set1 := NewSet[string]("a", "b", "c")
-	set2 := NewSet[string]("c", "d", "e")
+	set1 := kt_sets.NewSet("a", "b", "c")
+	set2 := kt_sets.NewSet("c", "d", "e")
 
 	// ---- WHEN
 	set1.Subtract(set1)
@@ -247,27 +248,27 @@ func TestSetSubtract(t *testing.T) {
 
 	// ---- GIVEN
 	// set1 restored
-	set1 = NewSet[string]("a", "b", "c")
+	set1 = kt_sets.NewSet("a", "b", "c")
 
 	// ---- WHEN
 	set1.Subtract(set2)
 	// ---- THEN
 	// set2 not changed
-	require.True(t, set2.Equals(NewSet("c", "d", "e")))
-	require.True(t, set1.Equals(NewSet("a", "b")))
+	require.True(t, set2.Equals(kt_sets.NewSet("c", "d", "e")))
+	require.True(t, set1.Equals(kt_sets.NewSet("a", "b")))
 }
 
 func TestSetsUnion(t *testing.T) {
 
 	// ---- GIVEN
-	set1 := NewSet[string]("a", "b", "c")
-	set2 := NewSet[string]("c", "d", "e")
+	set1 := kt_sets.NewSet("a", "b", "c")
+	set2 := kt_sets.NewSet("c", "d", "e")
 
 	// ---- WHEN
-	union := Union[string](set1, set2)
+	union := kt_sets.Union(set1, set2)
 	// ---- THEN
 	// set1 and set2 not changed
-	require.True(t, set1.Equals(NewSet("a", "b", "c")))
-	require.True(t, set2.Equals(NewSet("c", "d", "e")))
-	require.True(t, union.Equals(NewSet("a", "b", "c", "d", "e")))
+	require.True(t, set1.Equals(kt_sets.NewSet("a", "b", "c")))
+	require.True(t, set2.Equals(kt_sets.NewSet("c", "d", "e")))
+	require.True(t, union.Equals(kt_sets.NewSet("a", "b", "c", "d", "e")))
 }

@@ -1,4 +1,4 @@
-package ktsets
+package kt_sets
 
 import (
 	"fmt"
