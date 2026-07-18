@@ -15,7 +15,7 @@ func main() {
 	// An empty set - containing strings
 	myStringSet := kt_sets.NewSet[string]()
 	// A Set of integers with initial values and capacity of 100
-	myIntSet := kt_sets.NewSetWithCapacity[int](100, 1, 2, 3)
+	myIntSet := kt_sets.NewSetWithCapacity(100, 1, 2, 3)
 
 	// ---- Some basic operations
 
@@ -56,20 +56,21 @@ func main() {
 	// ---- Set-Set operations
 
 	// Equality test
-	isEqual := myStringSet.Equals(kt_sets.NewSet[string]("one", "two", "three")) // isEqual = false
-	isEqual = myStringSet.Equals(kt_sets.NewSet[string]("two"))                  // isEqual = true
+	isEqual := myStringSet.Equals(kt_sets.NewSet("one", "two", "three")) // isEqual = false
+	isEqual = myStringSet.Equals(kt_sets.NewSet("two"))                  // isEqual = true
 
 	// in-place operations (modifying left hand value)
-	myOtherStringSet := kt_sets.NewSet[string]("apple", "orange")
+	myOtherStringSet := kt_sets.NewSet("apple", "orange")
 	myStringSet.Union(myOtherStringSet)    // myStringSet changed to: ["two", "apple", "orange"]
 	myStringSet.Subtract(myOtherStringSet) // myStringSet now goes bacck to: ["two"]
 
 	// don't want to screw up "myStringSet"?
-	// Operate on clone!
-	myStringSet.Clone().Intersect(myOtherStringSet)
+	// Operate on clone! (clone must be addressable — mutating methods use pointer receivers)
+	cloned := myStringSet.Clone()
+	cloned.Intersect(myOtherStringSet)
 
 	// Or use Union function - which returns new instance always leaving original Sets untouched
-	unionSet := kt_sets.Union(myStringSet, kt_sets.NewSet[string]("apple", "orange"), kt_sets.NewSet[string]("strawberry"))
+	unionSet := kt_sets.Union(myStringSet, kt_sets.NewSet("apple", "orange"), kt_sets.NewSet("strawberry"))
 	// sets have a toString function
 	fmt.Printf("union is: %v", unionSet.String())
 

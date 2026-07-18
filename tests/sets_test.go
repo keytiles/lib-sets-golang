@@ -56,6 +56,71 @@ func TestSetEquals(t *testing.T) {
 	require.False(t, set1.Equals(set2))
 	require.False(t, set2.Equals(set1))
 
+	/* Scenario 4
+	   zero-value Set (nil map) must equal NewSet() empty set
+	*/
+
+	// ---- GIVEN
+	var zeroSet kt_sets.Set[string]
+	emptySet := kt_sets.NewSet[string]()
+
+	// ---- WHEN-THEN cases
+	require.True(t, zeroSet.Equals(zeroSet))
+	require.True(t, zeroSet.Equals(emptySet))
+	require.True(t, emptySet.Equals(zeroSet))
+
+	// cleared non-empty set should also equal zero / empty
+	// ---- GIVEN
+	cleared := kt_sets.NewSet("a", "b")
+	// ---- WHEN
+	cleared.Clear()
+	// ---- THEN
+	require.True(t, cleared.Equals(emptySet))
+	require.True(t, cleared.Equals(zeroSet))
+
+}
+
+// Zero-value Set must accept Add without panic and keep elements across calls (lazy map init via pointer receivers)
+func TestZeroValueSetAddPersists(t *testing.T) {
+
+	// ---- GIVEN
+	var set kt_sets.Set[string]
+
+	// ---- WHEN
+	wasAdded := set.Add("a")
+	// ---- THEN
+	require.True(t, wasAdded)
+	require.True(t, set.Contains("a"))
+	require.Equal(t, 1, set.Size())
+
+	// ---- WHEN
+	// second write must still see the map created by the first Add (not a discarded receiver copy)
+	wasAdded = set.Add("b")
+	// ---- THEN
+	require.True(t, wasAdded)
+	require.True(t, set.Contains("a"))
+	require.True(t, set.Contains("b"))
+	require.Equal(t, 2, set.Size())
+	require.True(t, set.Equals(kt_sets.NewSet("a", "b")))
+
+}
+
+// Negative capacity must not panic; behaves like capacity 0
+func TestNewSetWithCapacityNegativeClampsToZero(t *testing.T) {
+
+	// ---- GIVEN / WHEN
+	empty := kt_sets.NewSetWithCapacity[string](-1)
+	// ---- THEN
+	require.True(t, empty.IsEmpty())
+	require.True(t, empty.Equals(kt_sets.NewSet[string]()))
+
+	// ---- GIVEN / WHEN
+	seeded := kt_sets.NewSetWithCapacity[string](-1, "x")
+	// ---- THEN
+	require.True(t, seeded.Contains("x"))
+	require.Equal(t, 1, seeded.Size())
+	require.True(t, seeded.Equals(kt_sets.NewSet("x")))
+
 }
 
 func TestSetBasicAddAndRemoveAndSize(t *testing.T) {
@@ -99,7 +164,7 @@ func TestSetBasicAddAndRemoveAndSize(t *testing.T) {
 func TestSetMultipleAdd(t *testing.T) {
 
 	// ---- GIVEN
-	set := kt_sets.NewSetWithCapacity[string](100, "a", "b", "c")
+	set := kt_sets.NewSetWithCapacity(100, "a", "b", "c")
 
 	// ---- WHEN
 	// adding multiple elements
@@ -155,7 +220,7 @@ func TestSetClear(t *testing.T) {
 func TestSetRetainsAll(t *testing.T) {
 
 	// ---- GIVEN
-	set := kt_sets.NewSetWithCapacity[string](100, "a", "b", "c", "d")
+	set := kt_sets.NewSetWithCapacity(100, "a", "b", "c", "d")
 
 	// ---- WHEN
 	// retaining multiple elements

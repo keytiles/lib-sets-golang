@@ -2,7 +2,6 @@ package kt_sets
 
 import (
 	"fmt"
-	"reflect"
 	"strings"
 )
 
@@ -12,10 +11,20 @@ import (
 // Please note that a Set is always a Set of a specific type of elements. You can not mix types you put into a Set. Therefore
 // when you create a Set you need to tell at that moment of init what type of elements the Set will contain
 //
+// Mutating methods use pointer receivers and lazy-init the internal map, so a zero-value Set is safe to write to
+// (e.g. var s Set[string]; s.Add("x")).
+//
 // **IMPORTANT!** This Set implementation is not thread safe! It is your responsibility to take care of synchronization...
 type Set[T comparable] struct {
 	// we use a map under the hood
 	_map map[T]bool
+}
+
+// ensureMap allocates the backing map if this Set is still zero-value (nil map).
+func (s *Set[T]) ensureMap() {
+	if s._map == nil {
+		s._map = make(map[T]bool)
+	}
 }
 
 // Creates a new Set - optionally with the given initial content
@@ -27,8 +36,12 @@ func NewSet[T comparable](elements ...T) Set[T] {
 	return s
 }
 
-// Creates a new Set with initial capacity - optionally with the given initial content
+// Creates a new Set with initial capacity - optionally with the given initial content.
+// Negative capacity is clamped to 0.
 func NewSetWithCapacity[T comparable](capacity int, elements ...T) Set[T] {
+	if capacity < 0 {
+		capacity = 0
+	}
 	s := Set[T]{_map: make(map[T]bool, capacity)}
 	if len(elements) > 0 {
 		s.AddAll(elements...)
@@ -50,12 +63,19 @@ func (s Set[T]) String() string {
 
 // Returns a clone of this Set.
 // Optionally, you can pass in a desired capacity of the clone (obviously, if its smaller than will be corrected). If you pass in more
-// arguments than one only the first one is used so no point to do that
+// arguments than one only the first one is used so no point to do that.
+// Negative capacity is clamped to 0.
 // PLEASE NOTE! This method is not doing deep-cloning!
 func (s Set[T]) Clone(capacity ...int) Set[T] {
 	cloneLen := len(s._map)
-	if len(capacity) > 0 && capacity[0] > cloneLen {
-		cloneLen = capacity[0]
+	if len(capacity) > 0 {
+		c := capacity[0]
+		if c < 0 {
+			c = 0
+		}
+		if c > cloneLen {
+			cloneLen = c
+		}
 	}
 	contentClone := make(map[T]bool, cloneLen)
 	for k, v := range s._map {
@@ -82,7 +102,8 @@ func (s Set[T]) GetAll() []T {
 }
 
 // Adds an element to this set - return true if it was really added or false if it was already in the set so not added
-func (s Set[T]) Add(element T) (wasAdded bool) {
+func (s *Set[T]) Add(element T) (wasAdded bool) {
+	s.ensureMap()
 	if s._map[element] {
 		return
 	}
@@ -92,7 +113,7 @@ func (s Set[T]) Add(element T) (wasAdded bool) {
 }
 
 // Adds all given elements to this Set
-func (s Set[T]) AddAll(elements ...T) (howManyWasAdded int) {
+func (s *Set[T]) AddAll(elements ...T) (howManyWasAdded int) {
 	for _, element := range elements {
 		if s.Add(element) {
 			howManyWasAdded++
@@ -132,21 +153,21 @@ func (s Set[T]) ContainsAny(elements ...T) (containsAny bool) {
 }
 
 // Makes the Set empty
-func (s Set[T]) Clear() {
+func (s *Set[T]) Clear() {
 	for k := range s._map {
 		delete(s._map, k)
 	}
 }
 
 // Removes the given element from the Set - returns TRUE if element was in the Set so really removed
-func (s Set[T]) Remove(element T) (wasRemoved bool) {
+func (s *Set[T]) Remove(element T) (wasRemoved bool) {
 	wasRemoved = s._map[element]
 	delete(s._map, element)
 	return
 }
 
 // Removes all specified elements from the Set
-func (s Set[T]) RemoveAll(elements ...T) (howManyWasRemoved int) {
+func (s *Set[T]) RemoveAll(elements ...T) (howManyWasRemoved int) {
 	for _, element := range elements {
 		if s.Remove(element) {
 			howManyWasRemoved++
@@ -156,7 +177,7 @@ func (s Set[T]) RemoveAll(elements ...T) (howManyWasRemoved int) {
 }
 
 // Keeps only those elements in the Set which are present in the givel slice - removes everything else
-func (s Set[T]) RetainsAll(elements ...T) (howManyWasRemoved int, howManyWasRetained int) {
+func (s *Set[T]) RetainsAll(elements ...T) (howManyWasRemoved int, howManyWasRetained int) {
 	elementsSet := NewSet[T](elements...)
 	for _, element := range s.GetAll() {
 		if !elementsSet.Contains(element) {
@@ -169,22 +190,31 @@ func (s Set[T]) RetainsAll(elements ...T) (howManyWasRemoved int, howManyWasReta
 	return
 }
 
-// Tells if this Set contains the same elements as the Other -> they are the same (by Go equality testing at least)
+// Tells if this Set contains the same elements as the Other.
+// A nil backing map and an empty map are treated as equal (zero-value Set equals NewSet()).
 func (s Set[T]) Equals(other Set[T]) bool {
-	return reflect.DeepEqual(s._map, other._map)
+	if len(s._map) != len(other._map) {
+		return false
+	}
+	for k := range s._map {
+		if !other._map[k] {
+			return false
+		}
+	}
+	return true
 }
 
 // Subtracts the given Set from this Set
-func (s Set[T]) Subtract(other Set[T]) {
+func (s *Set[T]) Subtract(other Set[T]) {
 	s.RemoveAll(other.GetAll()...)
 }
 
 // This Set will become the Union with the given Set
-func (s Set[T]) Union(other Set[T]) {
+func (s *Set[T]) Union(other Set[T]) {
 	s.AddAll(other.GetAll()...)
 }
 
 // This Set will become the intersection with the given Set
-func (s Set[T]) Intersect(other Set[T]) {
+func (s *Set[T]) Intersect(other Set[T]) {
 	s.RetainsAll(other.GetAll()...)
 }
