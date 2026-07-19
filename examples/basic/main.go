@@ -33,10 +33,10 @@ func main() {
 	// ---- What is in the Set?
 
 	var elements []string
-	elements = myStringSet.AsSlice() // elements: ["two"]
+	elements = myStringSet.AsSlice() // elements: ["two"] (order not guaranteed)
 
 	// or Print it? we have .String()
-	fmt.Printf("myStringSet: %v", myStringSet.String())
+	fmt.Printf("myStringSet: %v\n", myStringSet.String())
 
 	// size related operations
 	stringSetSize := myStringSet.Size() // stringSetSize = 1
@@ -46,7 +46,6 @@ func main() {
 
 	// ---- Containment checks
 
-	// containment check
 	if myStringSet.Contains("two") {
 		// yes we will come in here in this case...
 	}
@@ -55,24 +54,37 @@ func main() {
 
 	// ---- Set-Set operations
 
-	// Equality test
 	isEqual := myStringSet.Equals(kt_sets.NewSet("one", "two", "three")) // isEqual = false
 	isEqual = myStringSet.Equals(kt_sets.NewSet("two"))                  // isEqual = true
 
 	// in-place operations (modifying left hand value)
 	myOtherStringSet := kt_sets.NewSet("apple", "orange")
 	myStringSet.Union(myOtherStringSet)    // myStringSet changed to: ["two", "apple", "orange"]
-	myStringSet.Subtract(myOtherStringSet) // myStringSet now goes bacck to: ["two"]
+	myStringSet.Subtract(myOtherStringSet) // myStringSet now goes back to: ["two"]
 
 	// don't want to screw up "myStringSet"?
-	// Operate on clone! (clone must be addressable — mutating methods use pointer receivers)
+	// Operate on clone! (must be addressable — mutating methods use pointer receivers)
 	cloned := myStringSet.Clone()
 	cloned.Intersect(myOtherStringSet)
 
-	// Or use Union function - which returns new instance always leaving original Sets untouched
+	// relations
+	_ = myStringSet.IsSubset(kt_sets.NewSet("two", "extra"))
+	_ = myStringSet.IsDisjoint(kt_sets.NewSet("zzz"))
+
+	// package helpers leave inputs unchanged
 	unionSet := kt_sets.Union(myStringSet, kt_sets.NewSet("apple", "orange"), kt_sets.NewSet("strawberry"))
-	// sets have a toString function
-	fmt.Printf("union is: %v", unionSet.String())
+	diffSet := kt_sets.Difference(unionSet, myStringSet)
+	fmt.Printf("union is: %v\n", unionSet.String())
+	fmt.Printf("difference is: %v\n", diffSet.String())
+
+	// iterate without allocating a slice
+	myStringSet.ForEach(func(s string) bool {
+		fmt.Printf("ForEach: %s\n", s)
+		return true // return false to stop early
+	})
+	for s := range myStringSet.All() {
+		fmt.Printf("range All: %s\n", s)
+	}
 
 	fmt.Println(myIntSet)
 	fmt.Println(wasAdded)
@@ -81,7 +93,8 @@ func main() {
 	fmt.Println(howManyWasRemoved)
 	fmt.Println(stringSetSize)
 	fmt.Println(elements)
-	fmt.Print(isEqual)
-	fmt.Print(containsAll)
-	fmt.Print(containsAny)
+	fmt.Println(isEqual)
+	fmt.Println(containsAll)
+	fmt.Println(containsAny)
+	fmt.Println(cloned)
 }

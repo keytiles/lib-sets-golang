@@ -25,6 +25,7 @@ New features:
   - `ForEach`, `All()` (`iter.Seq` — iterate without `AsSlice` allocation)
   - Package `Difference` (non-mutating a − b)
   - Zero-value `Set` is safe to write to (pointer receivers + lazy map init); `Equals` treats nil/empty map as equal; negative capacity clamped to 0
+  - `ConcurrentSet` — thread-safe set (`*ConcurrentSet[T]` wrapping `Set` + `RWMutex`); `ToSet()` / `Set.ToConcurrentSet()` bridges; `ForEach`/`All` unlock before callbacks
 
 Upgrades:
 - Golang 1.26.0 is used from now

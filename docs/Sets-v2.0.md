@@ -19,6 +19,7 @@
 - **API:** `RetainAll` (preferred); `RetainsAll` deprecated alias; package `Difference`; `IsSubset` / `IsSuperset` / `IsDisjoint`; `ForEach` and `All() iter.Seq[T]`.
 - **Breaking rename:** `GetAll()` → `AsSlice()` (avoids confusion with `All()` iterator).
 - Package `Union` / `Intersection` comments no longer claim “thread safe” (they do not mutate inputs; concurrent mutation of shared sets is still unsafe).
+- **ConcurrentSet:** New thread-safe type wrapping an internal `Set` + `sync.RWMutex`. Constructors return `*ConcurrentSet[T]` (do not copy — mutex must not be copied). Mirrors the useful `Set` surface. `ToSet()` / `Set.ToConcurrentSet()` bridges. `ForEach` / `All` snapshot under the lock then run callbacks outside it. Multi-set ops snapshot the other ConcurrentSet first so two instance locks are never held at once. Package-level algebra stays on plain `Set` — use `ToSet()` when needed.
 
 ## TLDR
 
@@ -29,7 +30,8 @@
 - Methods that add/remove/union/intersect/subtract mutate the receiver in place.
 - Package-level `Union` / `Intersection` / `Difference` return a **new** set and leave inputs unchanged.
 - Prefer `ForEach` / `All()` over `AsSlice` when you only need to iterate (no slice allocation).
-- The set is **not thread-safe** for concurrent mutation — caller must synchronize.
+- Plain `Set` is **not thread-safe** — use `ConcurrentSet` when sharing across goroutines.
+- Prefer plain `Set` for single-goroutine use (no lock overhead); use `ConcurrentSet` only when you need shared mutable membership.
 
 ## How it works
 
@@ -43,9 +45,17 @@
 - `Equals` compares membership (length + keys); nil map and empty map are equal.
 - Package constant: `PACKAGE_NAME` = `keytiles.lib.sets.kt_sets` (from `pkg.LIB_NAME` + `".kt_sets"`), intended as a prefix for fault sources and logging.
 
+### ConcurrentSet
+
+- Internals: unexported `Set[T]` + `sync.RWMutex`. Reads use `RLock`; writes use `Lock`.
+- Construction: `NewConcurrentSet` / `NewConcurrentSetWithCapacity` return `*ConcurrentSet[T]`.
+- Iteration: under the lock, copy membership (`AsSlice`); release the lock; then run `ForEach` / `All` yields. Callbacks may call back into the same ConcurrentSet without deadlock.
+- Bridging: `ConcurrentSet.ToSet()` clones membership under the lock; `Set.ToConcurrentSet()` wraps a clone into a new `*ConcurrentSet`. Use `ToSet()` (or package helpers on the snapshot) for non-mutating multi-set algebra.
+- Multi-set methods take `*ConcurrentSet[T]` and snapshot the other instance before mutating / comparing the receiver.
+
 ## API surface
 
-### Create / inspect
+### Create / inspect (`Set`)
 
 - `NewSet[T](elements ...T) Set[T]` — create set, optionally with initial elements
 - `NewSetWithCapacity[T](capacity int, elements ...T) Set[T]` — same, with initial map capacity (negative → 0)
@@ -56,9 +66,10 @@
 - `All() iter.Seq[T]` — range-compatible iterator (`for x := range set.All()`)
 - `String() string` — human-readable form `ktsets.Set {..}`
 - `Clone(capacity ...int) Set[T]` — shallow clone; optional larger capacity
+- `ToConcurrentSet() *ConcurrentSet[T]` — independent ConcurrentSet with the same membership
 - `Equals(other Set[T]) bool` — same membership
 
-### Membership / relations
+### Membership / relations (`Set`)
 
 - `Contains(element T) bool` — element present?
 - `ContainsAll(elements ...T) bool` — all listed elements present?
@@ -67,7 +78,7 @@
 - `IsSuperset(other Set[T]) bool` — this ⊇ other
 - `IsDisjoint(other Set[T]) bool` — no shared elements
 
-### Mutate elements
+### Mutate elements (`Set`)
 
 - `Add(element T) bool` — add; returns whether it was newly added
 - `AddAll(elements ...T) int` — add many; returns how many were newly added
@@ -77,19 +88,27 @@
 - `RetainAll(elements ...T) (howManyWasRemoved int, howManyWasRetained int)` — keep only listed elements
 - `RetainsAll(...)` — **deprecated**; alias of `RetainAll`
 
-### In-place set algebra (receiver mutated)
+### In-place set algebra (`Set`, receiver mutated)
 
 - `Union(other Set[T])` — this set becomes the union with `other`
 - `Intersect(other Set[T])` — this set becomes the intersection with `other`
 - `Subtract(other Set[T])` — remove all elements of `other` from this set
 
-### Non-mutating helpers (package functions)
+### Non-mutating helpers (package functions on `Set`)
 
 - `Union[T](sets ...Set[T]) Set[T]` — new union of all args; empty args → empty set. Does not modify inputs.
 - `Intersection[T](sets ...Set[T]) Set[T]` — new intersection; starts from the smallest input. Does not modify inputs.
 - `Difference[T](a, b Set[T]) Set[T]` — new set a − b. Does not modify inputs.
 
-These package functions do not mutate their inputs. Concurrent mutation of a shared set elsewhere is still unsafe without external synchronization.
+These package functions do not mutate their inputs. Concurrent mutation of a shared plain `Set` elsewhere is still unsafe without external synchronization.
+
+### ConcurrentSet
+
+- `NewConcurrentSet[T](elements ...T) *ConcurrentSet[T]`
+- `NewConcurrentSetWithCapacity[T](capacity int, elements ...T) *ConcurrentSet[T]`
+- Same useful method names as `Set` (Add, Remove, Contains, Size, Clear, Clone, Equals, Union, Intersect, Subtract, IsSubset / IsSuperset / IsDisjoint, ForEach, All, AsSlice, …) with locking.
+- `ToSet() Set[T]` — independent plain-Set snapshot of current membership
+- (from `Set`) `ToConcurrentSet() *ConcurrentSet[T]` — reverse bridge
 
 ## Usage sketch
 
@@ -127,6 +146,14 @@ for s := range myStringSet.All() {
 cloned := myStringSet.Clone()
 cloned.Intersect(other)
 
+// shared across goroutines
+shared := kt_sets.NewConcurrentSet[string]("a", "b")
+shared.Add("c")
+plain := shared.ToSet() // snapshot; mutate ConcurrentSet further without affecting plain
+fromPlain := plain.ToConcurrentSet()
+_ = fromPlain
+_ = plain
+
 _ = myIntSet
 _ = wasAdded
 _ = howMany
@@ -136,9 +163,11 @@ _ = unionSet
 
 ## Caveats
 
-- **Not thread-safe.** Concurrent readers/writers on the same `Set` need external locking.
+- **`Set` is not thread-safe.** Concurrent readers/writers on the same `Set` need external locking — or use `ConcurrentSet`.
+- **`ConcurrentSet` must be used via pointer** from constructors; do not copy the struct (mutex copy is unsafe).
+- `ForEach` / `All` on ConcurrentSet see a **snapshot**; mutations during iteration are not reflected mid-pass (and callbacks run unlocked).
 - Element type `T` must be `comparable` (Go map key requirement).
-- `Clone` copies the map only — not a deep clone of complex element values.
+- `Clone` / `ToSet` / `ToConcurrentSet` copy membership only — not a deep clone of complex element values.
 - Iteration / `AsSlice` / `String` / `ForEach` / `All` order is undefined.
-- In-place `Union` / `Intersect` / `Subtract` change the receiver; use package helpers or `Clone()` when you need to preserve the original.
-- Do not call mutating methods on a non-addressable temporary (e.g. `set.Clone().Intersect(x)`); assign the clone to a variable first.
+- In-place `Union` / `Intersect` / `Subtract` change the receiver; use package helpers or `Clone()` / `ToSet()` when you need to preserve the original.
+- Do not call mutating methods on a non-addressable temporary `Set` (e.g. `set.Clone().Intersect(x)`); assign the clone to a variable first.

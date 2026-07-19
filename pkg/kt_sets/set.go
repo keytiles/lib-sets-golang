@@ -89,6 +89,12 @@ func (s Set[T]) Clone(capacity ...int) Set[T] {
 	return Set[T]{_map: contentClone}
 }
 
+// Returns a new ConcurrentSet with the same membership (shallow element copy).
+// The original Set is left unchanged and remains not thread-safe.
+func (s Set[T]) ToConcurrentSet() *ConcurrentSet[T] {
+	return &ConcurrentSet[T]{set: s.Clone()}
+}
+
 // Returns the number of elements in the Set.
 func (s Set[T]) Size() int {
 	return len(s._map)

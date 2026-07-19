@@ -1,97 +1,86 @@
 # lib-sets-golang
 
-Slim implementation of Set data structure and a few useful methods.
+Slim Go `Set` / `ConcurrentSet` for comparable element types — zero third-party dependencies, compile-time type safety.
 
-With
- * Zero dependencies
- * Compile time type safety
+Package: [`pkg/kt_sets`](pkg/kt_sets) (`kt_sets.Set[T comparable]`, `kt_sets.ConcurrentSet[T comparable]`).
 
-Bringing
- * `ktsets.Set` which
-    * Works for any Comparable type
-    * Avoids using pointers to operate on (call) stack and do not push load to GC
+Full API notes: [docs/Sets-v2.0.md](docs/Sets-v2.0.md)
 
 # How to use
 
-It's very simple. The below is just a taste - check the available operations and functions for yourself! ;-)
+It's a taste only — check the package for the full surface.
 
-> **IMPORTANT!** - keep an eye on thread-safety! The currently available `ktsets.Set` implementation is NOT thread safe (intentionally)!  
+> **IMPORTANT!** `kt_sets.Set` is **not** thread-safe (intentionally). Use `kt_sets.ConcurrentSet` when sharing a set across goroutines.
 
-It is possible in the future we add something like `ktsets.ConcurrentSet` or similar which provides thread-safe implementation but for now we don't need it.
+Runnable walkthrough (same ideas as below):
+
+```bash
+go run ./examples/basic
+```
 
 ```go
+import (
+	"fmt"
+
+	"github.com/keytiles/lib-sets-golang/v2/pkg/kt_sets"
+)
 
 // ---- Creating Sets
-//      You need to tell type of elements you keep there
-//      You get compiler level type safety in return
 
-// An empty set - containing strings
-myStringSet := ktsets.NewSet[string]()
-// A Set of integers with initial values and capacity of 100
-myIntSet := ktsets.NewSetWithCapacity[int](100, 1, 2, 3)
+myStringSet := kt_sets.NewSet[string]()
+myIntSet := kt_sets.NewSetWithCapacity[int](100, 1, 2, 3)
 
-// ---- Some basic operations
+// ---- Add / remove
 
-// adding values
-wasAdded := myStringSet.Add("a string")                      // wasAdded = true
-wasAdded = myStringSet.Add("a string")                       // wasAdded = false
-howManyWasAdded := myStringSet.AddAll("one", "two", "three") // howManyWasAdded = 3
-howManyWasAdded = myStringSet.AddAll("one", "two", "four")   // howManyWasAdded = 1
-// removing values
-wasRemoved := myStringSet.Remove("a string")               // wasRemoved = true
-wasRemoved = myStringSet.Remove("a string")                // wasRemoved = false
-howManyWasRemoved := myStringSet.RemoveAll("one", "three") // howManyWasRemoved = 2
-howManyWasRemoved = myStringSet.RemoveAll("one", "four")   // howManyWasRemoved = 1
+wasAdded := myStringSet.Add("a string")                      // true
+wasAdded = myStringSet.Add("a string")                       // false — already present
+howManyWasAdded := myStringSet.AddAll("one", "two", "three") // 3
+howManyWasAdded = myStringSet.AddAll("one", "two", "four")   // 1
+wasRemoved := myStringSet.Remove("a string")                 // true
+howManyWasRemoved := myStringSet.RemoveAll("one", "three")   // 2
 
+// ---- Inspect
 
-// ---- What is in the Set?
+elements := myStringSet.AsSlice() // e.g. ["two", "four"] — order not guaranteed
+fmt.Printf("%v\n", myStringSet.String())
+_ = myStringSet.Size()
+_ = myStringSet.IsEmpty()
 
-var elements []string
-elements = myStringSet.AsSlice() // elements: ["two"]
+// ---- Containment
 
-// or Print it? we have .String()
-fmt.Printf("myStringSet: %v", myStringSet.String())
+_ = myStringSet.Contains("two")
+_ = myStringSet.ContainsAll("one", "two")
+_ = myStringSet.ContainsAny("one", "two")
 
-// size related operations
-stringSetSize := myStringSet.Size() // stringSetSize = 1
-if myStringSet.IsEmpty() {
-    // we will NOT come here as not empty
+// ---- In-place algebra (mutates the receiver)
+
+other := kt_sets.NewSet[string]("apple", "orange")
+myStringSet.Union(other)
+myStringSet.Subtract(other)
+
+// Mutating a clone requires an addressable variable (pointer receivers)
+cloned := myStringSet.Clone()
+cloned.Intersect(other)
+
+// ---- Relations
+
+_ = myStringSet.IsSubset(kt_sets.NewSet("two", "extra"))
+_ = myStringSet.IsDisjoint(kt_sets.NewSet("zzz"))
+
+// ---- Non-mutating helpers (inputs unchanged)
+
+unionSet := kt_sets.Union(myStringSet, other, kt_sets.NewSet[string]("strawberry"))
+diffSet := kt_sets.Difference(unionSet, myStringSet)
+
+// ---- Iterate without allocating a slice
+
+myStringSet.ForEach(func(s string) bool {
+	fmt.Println("ForEach:", s)
+	return true // false stops early
+})
+for s := range myStringSet.All() {
+	fmt.Println("range All:", s)
 }
-
-
-// ---- Containment checks
-
-// containment check
-if myStringSet.Contains("two") {
-    // yes we will come in here in this case...
-}
-containsAll := myStringSet.ContainsAll("one", "two", "three") // containsAll = false
-containsAny := myStringSet.ContainsAny("one", "two", "three") // containsAny = true
-
-
-// ---- Set-Set operations
-
-// Equality test
-isEqual := myStringSet.Equals(ktsets.NewSet[string]("one", "two", "three")) // isEqual = false
-isEqual = myStringSet.Equals(ktsets.NewSet[string]("two"))                  // isEqual = true
-
-// in-place operations (modifying left hand value)
-myOtherStringSet := ktsets.NewSet[string]("apple", "orange")
-myStringSet.Union(myOtherStringSet)    // myStringSet changed to: ["two", "apple", "orange"]
-myStringSet.Subtract(myOtherStringSet) // myStringSet now goes bacck to: ["two"]
-
-// don't want to screw up "myStringSet"?
-// Operate on clone!
-myStringSet.Clone().Intersect(myOtherStringSet)
-
-
-// ---- provided Set-Set operation functions
-
-// Or use Union function - which returns new instance always leaving original Sets untouched
-unionSet := ktsets.Union(myStringSet, ktsets.NewSet[string]("apple", "orange"), ktsets.NewSet[string]("strawberry"))
-// sets have a toString function
-fmt.Printf("union is: %v", unionSet.String())
-
 ```
 
 # Other libraries
