@@ -187,3 +187,142 @@ func TestParallelAddAndContains(t *testing.T) {
 	}
 
 }
+
+// Verifies ConcurrentSet.Equals against a *Set other and against a nil ISet
+func TestConcurrentSetEqualsCrossTypeAndNil(t *testing.T) {
+
+	/* Scenario 1
+	   same vs different membership when other is plain *Set
+	*/
+
+	// ---- GIVEN
+	concurrent := kt_sets.NewConcurrentSet("a", "b", "c")
+	plain := kt_sets.NewSet("a", "b", "c")
+	different := kt_sets.NewSet("a", "b")
+
+	// ---- WHEN-THEN
+	// membership compared via ISet — concrete type of other must not matter
+	require.True(t, concurrent.Equals(plain))
+	require.False(t, concurrent.Equals(different))
+
+	/* Scenario 2
+	   nil other is treated like an empty set
+	*/
+
+	// ---- GIVEN
+	empty := kt_sets.NewConcurrentSet[string]()
+	nonEmpty := kt_sets.NewConcurrentSet("x")
+
+	// ---- WHEN-THEN
+	require.True(t, empty.Equals(nil))
+	require.False(t, nonEmpty.Equals(nil))
+}
+
+// Verifies ConcurrentSet IsSubset / IsSuperset / IsDisjoint with *Set and nil others
+func TestConcurrentSetRelationsCrossTypeAndNil(t *testing.T) {
+
+	/* Scenario 1
+	   IsSubset — cross-type membership and nil other
+	*/
+
+	// ---- GIVEN
+	csSmall := kt_sets.NewConcurrentSet("a", "b")
+	csLarge := kt_sets.NewConcurrentSet("a", "b", "c")
+	plainLarge := kt_sets.NewSet("a", "b", "c")
+	plainOther := kt_sets.NewSet("x", "y")
+	empty := kt_sets.NewConcurrentSet[string]()
+
+	// ---- WHEN-THEN
+	require.True(t, csSmall.IsSubset(plainLarge))
+	require.False(t, csLarge.IsSubset(plainOther))
+	// empty ⊆ nil; non-empty is not a subset of nil
+	require.True(t, empty.IsSubset(nil))
+	require.False(t, csSmall.IsSubset(nil))
+
+	/* Scenario 2
+	   IsSuperset — cross-type membership and nil other
+	*/
+
+	// ---- WHEN-THEN
+	require.True(t, csLarge.IsSuperset(kt_sets.NewSet("a", "b")))
+	require.False(t, csSmall.IsSuperset(plainLarge))
+	// every set is a superset of nil/empty
+	require.True(t, csLarge.IsSuperset(nil))
+	require.True(t, empty.IsSuperset(nil))
+
+	/* Scenario 3
+	   IsDisjoint — cross-type membership and nil other
+	*/
+
+	// ---- WHEN-THEN
+	require.True(t, csSmall.IsDisjoint(plainOther))
+	require.False(t, csSmall.IsDisjoint(plainLarge))
+	// disjoint from nil (no shared elements)
+	require.True(t, csSmall.IsDisjoint(nil))
+	require.True(t, empty.IsDisjoint(nil))
+}
+
+// Verifies ConcurrentSet in-place Union / Intersect / Subtract with *Set and nil others
+func TestConcurrentSetAlgebraCrossTypeAndNil(t *testing.T) {
+
+	/* Scenario 1
+	   Union with *Set other — receiver changes; other left unchanged
+	*/
+
+	// ---- GIVEN
+	set := kt_sets.NewConcurrentSet("a", "b")
+	other := kt_sets.NewSet("b", "c")
+
+	// ---- WHEN
+	set.Union(other)
+	// ---- THEN
+	require.True(t, set.Equals(kt_sets.NewConcurrentSet("a", "b", "c")))
+	require.True(t, other.Equals(kt_sets.NewSet("b", "c")))
+
+	/* Scenario 2
+	   Intersect with *Set other — receiver changes; other left unchanged
+	*/
+
+	// ---- GIVEN
+	set = kt_sets.NewConcurrentSet("a", "b", "c")
+	other = kt_sets.NewSet("b", "c", "d")
+	// ---- WHEN
+	set.Intersect(other)
+	// ---- THEN
+	require.True(t, set.Equals(kt_sets.NewConcurrentSet("b", "c")))
+	require.True(t, other.Equals(kt_sets.NewSet("b", "c", "d")))
+
+	/* Scenario 3
+	   Subtract with *Set other — receiver changes; other left unchanged
+	*/
+
+	// ---- GIVEN
+	set = kt_sets.NewConcurrentSet("a", "b", "c")
+	other = kt_sets.NewSet("b", "x")
+	// ---- WHEN
+	set.Subtract(other)
+	// ---- THEN
+	require.True(t, set.Equals(kt_sets.NewConcurrentSet("a", "c")))
+	require.True(t, other.Equals(kt_sets.NewSet("b", "x")))
+
+	/* Scenario 4
+	   nil other — Union and Subtract are no-ops; Intersect clears the receiver
+	*/
+
+	// ---- GIVEN
+	set = kt_sets.NewConcurrentSet("a", "b")
+	// ---- WHEN
+	set.Union(nil)
+	// ---- THEN
+	require.True(t, set.Equals(kt_sets.NewConcurrentSet("a", "b")))
+
+	// ---- WHEN
+	set.Subtract(nil)
+	// ---- THEN
+	require.True(t, set.Equals(kt_sets.NewConcurrentSet("a", "b")))
+
+	// ---- WHEN
+	set.Intersect(nil)
+	// ---- THEN
+	require.True(t, set.IsEmpty())
+}

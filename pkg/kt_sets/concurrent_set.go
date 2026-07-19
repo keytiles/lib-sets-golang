@@ -17,6 +17,8 @@ import (
 // ForEach and All take a membership snapshot under the lock, then invoke the
 // callback / yield outside the lock so re-entrant calls on the same instance
 // cannot deadlock.
+//
+// *ConcurrentSet implements ISet.
 type ConcurrentSet[T comparable] struct {
 	mu  sync.RWMutex
 	set Set[T]
@@ -24,13 +26,13 @@ type ConcurrentSet[T comparable] struct {
 
 // Creates a new ConcurrentSet — optionally with the given initial content.
 func NewConcurrentSet[T comparable](elements ...T) *ConcurrentSet[T] {
-	return &ConcurrentSet[T]{set: NewSet(elements...)}
+	return &ConcurrentSet[T]{set: *NewSet(elements...)}
 }
 
 // Creates a new ConcurrentSet with initial capacity — optionally with initial content.
 // Negative capacity is clamped to 0 (same as NewSetWithCapacity).
 func NewConcurrentSetWithCapacity[T comparable](capacity int, elements ...T) *ConcurrentSet[T] {
-	return &ConcurrentSet[T]{set: NewSetWithCapacity(capacity, elements...)}
+	return &ConcurrentSet[T]{set: *NewSetWithCapacity(capacity, elements...)}
 }
 
 // Returns a string representation of this ConcurrentSet.
@@ -46,19 +48,22 @@ func (c *ConcurrentSet[T]) String() string {
 	return fmt.Sprintf("ktsets.ConcurrentSet {%v}", strings.Join(strs, ", "))
 }
 
-// Returns an independent ConcurrentSet with the same membership (shallow element copy).
-func (c *ConcurrentSet[T]) Clone() *ConcurrentSet[T] {
+// Returns an independent ConcurrentSet with the same membership as ISet (shallow element copy).
+// Optional capacity is applied like Set.Clone.
+func (c *ConcurrentSet[T]) Clone(capacity ...int) ISet[T] {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return &ConcurrentSet[T]{set: c.set.Clone()}
+	cloned := (&c.set).cloneSet(capacity...)
+	return &ConcurrentSet[T]{set: cloned}
 }
 
-// Returns an independent plain Set snapshot of current membership.
+// Returns an independent plain *Set snapshot of current membership.
 // Later mutations of this ConcurrentSet do not affect the returned Set.
-func (c *ConcurrentSet[T]) ToSet() Set[T] {
+func (c *ConcurrentSet[T]) ToSet() *Set[T] {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return c.set.Clone()
+	cloned := (&c.set).cloneSet()
+	return &cloned
 }
 
 // Returns the number of elements.
@@ -127,21 +132,21 @@ func (c *ConcurrentSet[T]) AddAll(elements ...T) (howManyWasAdded int) {
 }
 
 // Tells if the given element is present.
-func (c *ConcurrentSet[T]) Contains(element T) bool {
+func (c *ConcurrentSet[T]) Contains(element T) (contains bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.set.Contains(element)
 }
 
 // Tells if all listed elements are present.
-func (c *ConcurrentSet[T]) ContainsAll(elements ...T) bool {
+func (c *ConcurrentSet[T]) ContainsAll(elements ...T) (containsAll bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.set.ContainsAll(elements...)
 }
 
 // Tells if any of the listed elements is present.
-func (c *ConcurrentSet[T]) ContainsAny(elements ...T) bool {
+func (c *ConcurrentSet[T]) ContainsAny(elements ...T) (containsAny bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.set.ContainsAny(elements...)
@@ -181,94 +186,122 @@ func (c *ConcurrentSet[T]) RetainsAll(elements ...T) (howManyWasRemoved int, how
 }
 
 // Tells if this ConcurrentSet has the same membership as other.
-func (c *ConcurrentSet[T]) Equals(other *ConcurrentSet[T]) bool {
-	if c == other {
-		return true
-	}
+func (c *ConcurrentSet[T]) Equals(other ISet[T]) bool {
 	if other == nil {
 		return c.IsEmpty()
 	}
-	// Snapshot other first so we never hold two ConcurrentSet locks at once.
-	otherSnap := other.ToSet()
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.set.Equals(otherSnap)
+	if o, ok := other.(*ConcurrentSet[T]); ok && c == o {
+		return true
+	}
+	if c.Size() != other.Size() {
+		return false
+	}
+	ok := true
+	c.ForEach(func(e T) bool {
+		if !other.Contains(e) {
+			ok = false
+			return false
+		}
+		return true
+	})
+	return ok
 }
 
 // Returns true if every element of this set is also in other (this ⊆ other).
-func (c *ConcurrentSet[T]) IsSubset(other *ConcurrentSet[T]) bool {
+func (c *ConcurrentSet[T]) IsSubset(other ISet[T]) bool {
 	if other == nil {
 		return c.IsEmpty()
 	}
-	otherSnap := other.ToSet()
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.set.IsSubset(otherSnap)
+	ok := true
+	c.ForEach(func(e T) bool {
+		if !other.Contains(e) {
+			ok = false
+			return false
+		}
+		return true
+	})
+	return ok
 }
 
 // Returns true if every element of other is also in this set (this ⊇ other).
-func (c *ConcurrentSet[T]) IsSuperset(other *ConcurrentSet[T]) bool {
+func (c *ConcurrentSet[T]) IsSuperset(other ISet[T]) bool {
 	if other == nil {
 		return true
 	}
-	otherSnap := other.ToSet()
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.set.IsSuperset(otherSnap)
+	return other.IsSubset(c)
 }
 
 // Returns true if this set and other share no elements.
-func (c *ConcurrentSet[T]) IsDisjoint(other *ConcurrentSet[T]) bool {
+func (c *ConcurrentSet[T]) IsDisjoint(other ISet[T]) bool {
 	if other == nil {
 		return true
 	}
-	otherSnap := other.ToSet()
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.set.IsDisjoint(otherSnap)
+	if c.Size() <= other.Size() {
+		ok := true
+		c.ForEach(func(e T) bool {
+			if other.Contains(e) {
+				ok = false
+				return false
+			}
+			return true
+		})
+		return ok
+	}
+	ok := true
+	other.ForEach(func(e T) bool {
+		if c.Contains(e) {
+			ok = false
+			return false
+		}
+		return true
+	})
+	return ok
 }
 
 // Becomes the union with other (in place). other is left unchanged.
-// Uses a snapshot of other so locks are never held on two ConcurrentSets at once.
-func (c *ConcurrentSet[T]) Union(other *ConcurrentSet[T]) {
-	if other == nil || c == other {
+// Snapshots other first so locks are never held on two ConcurrentSets at once.
+func (c *ConcurrentSet[T]) Union(other ISet[T]) {
+	if other == nil {
 		return
 	}
-	otherSnap := other.ToSet()
+	if o, ok := other.(*ConcurrentSet[T]); ok && c == o {
+		return
+	}
+	snap := other.AsSlice()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.set.Union(otherSnap)
+	c.set.AddAll(snap...)
 }
 
 // Becomes the intersection with other (in place). other is left unchanged.
-func (c *ConcurrentSet[T]) Intersect(other *ConcurrentSet[T]) {
+func (c *ConcurrentSet[T]) Intersect(other ISet[T]) {
 	if other == nil {
 		c.Clear()
 		return
 	}
-	if c == other {
+	if o, ok := other.(*ConcurrentSet[T]); ok && c == o {
 		return
 	}
-	otherSnap := other.ToSet()
+	snap := other.AsSlice()
+	keep := NewSet[T](snap...)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.set.Intersect(otherSnap)
+	c.set.Intersect(keep)
 }
 
 // Removes all elements of other from this set (in place). other is left unchanged.
-func (c *ConcurrentSet[T]) Subtract(other *ConcurrentSet[T]) {
+func (c *ConcurrentSet[T]) Subtract(other ISet[T]) {
 	if other == nil {
 		return
 	}
-	if c == other {
-		// Subtracting self clears membership (same as Set algebra).
+	if o, ok := other.(*ConcurrentSet[T]); ok && c == o {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		c.set.Clear()
 		return
 	}
-	otherSnap := other.ToSet()
+	snap := other.AsSlice()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.set.Subtract(otherSnap)
+	c.set.RemoveAll(snap...)
 }

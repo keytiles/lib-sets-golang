@@ -63,7 +63,7 @@ func main() {
 	myStringSet.Subtract(myOtherStringSet) // myStringSet now goes back to: ["two"]
 
 	// don't want to screw up "myStringSet"?
-	// Operate on clone! (must be addressable — mutating methods use pointer receivers)
+	// Operate on clone (Clone returns ISet; Intersect is on the interface)
 	cloned := myStringSet.Clone()
 	cloned.Intersect(myOtherStringSet)
 
@@ -71,7 +71,7 @@ func main() {
 	_ = myStringSet.IsSubset(kt_sets.NewSet("two", "extra"))
 	_ = myStringSet.IsDisjoint(kt_sets.NewSet("zzz"))
 
-	// package helpers leave inputs unchanged
+	// package helpers leave inputs unchanged (*Set result; Concurrent* for *ConcurrentSet)
 	unionSet := kt_sets.Union(myStringSet, kt_sets.NewSet("apple", "orange"), kt_sets.NewSet("strawberry"))
 	diffSet := kt_sets.Difference(unionSet, myStringSet)
 	fmt.Printf("union is: %v\n", unionSet.String())
