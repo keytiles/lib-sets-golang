@@ -17,7 +17,7 @@ import (
 //
 // Clear removes all elements but keeps the backing map (and its capacity) for reuse.
 //
-// **IMPORTANT!** This Set implementation is not thread safe! It is your responsibility to take care of synchronization...
+// **IMPORTANT!** This Set implementation is not thread safe! For shared use across goroutines, use ConcurrentSet instead.
 type Set[T comparable] struct {
 	// This internal map represents if a value is present in the set or not but this info stays in the key only.
 	// We use empty struct here as value (not map[T]bool which would be obvious choice logically) because struct{} is size 0 so

@@ -48,7 +48,7 @@
   - **Do not** make `Set` itself locked.
   - Iteration (`ForEach` / `All`): prefer **snapshot under lock** (`AsSlice` while holding the lock, then iterate/callback **without** holding the lock) so user callbacks cannot deadlock by re-entering the same set. Document this clearly.
   - Multi-set ops on two `ConcurrentSet`s (if exposed): lock in a stable order (e.g. by pointer address) to avoid deadlocks — or only expose single-receiver methods and convert via unlocked snapshots / `Set` helpers.
-  - Package-level `Union` / `Intersection` / `Difference` stay on `Set`; `ConcurrentSet` can expose method wrappers or `ToSet` / `FromSet` / `Clone` to plain `Set` for algebra under caller control.
+  - Package-level `Union` / `Intersection` / `Difference` stay on `Set`; bridge via `ToSet()` / `Set.ToConcurrentSet()` (or `Clone`) for algebra under caller control.
 
 ## What will be changed?
 
@@ -135,7 +135,7 @@ TDD gate applies before every “implement” step: **tests → user review → 
 
 ### ConcurrentSet notes (Phase D)
 
-- Separate type wrapping `Set` + `RWMutex`; snapshot for iteration; do not lock inside plain `Set`.
+- Separate type wrapping `Set` + `RWMutex`; snapshot for iteration; `ToSet` / `ToConcurrentSet` bridges; do not lock inside plain `Set`.
 
 ## How we will test
 

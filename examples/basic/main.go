@@ -86,6 +86,15 @@ func main() {
 		fmt.Printf("range All: %s\n", s)
 	}
 
+	// ---- ConcurrentSet (thread-safe; prefer plain Set when single-goroutine)
+	shared := kt_sets.NewConcurrentSet[string]("a", "b")
+	shared.Add("c")
+	plainSnap := shared.ToSet()
+	fromPlain := plainSnap.ToConcurrentSet()
+	fmt.Printf("shared ConcurrentSet: %v\n", shared.String())
+	fmt.Printf("ToSet snapshot: %v\n", plainSnap.String())
+	fmt.Printf("ToConcurrentSet bridge size: %d\n", fromPlain.Size())
+
 	fmt.Println(myIntSet)
 	fmt.Println(wasAdded)
 	fmt.Println(howManyWasAdded)

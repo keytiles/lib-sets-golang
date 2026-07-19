@@ -81,6 +81,14 @@ myStringSet.ForEach(func(s string) bool {
 for s := range myStringSet.All() {
 	fmt.Println("range All:", s)
 }
+
+// ---- ConcurrentSet (safe to share across goroutines)
+
+shared := kt_sets.NewConcurrentSet[string]("a", "b")
+shared.Add("c")
+plain := shared.ToSet()                 // independent snapshot
+again := plain.ToConcurrentSet()        // reverse bridge
+_ = again
 ```
 
 # Other libraries
