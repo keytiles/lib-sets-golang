@@ -9,14 +9,22 @@ We will mark these with Git Tags
 ## release 2.0.0
 
 Breaking:
-- Standardizing internal folder structure int `pkg` folder.
-- Renaming / moving folder "ktsets" to standard `pkg/kt_sets`
-- Separating tests from the code into new folder `tests`
+- Standardizing internal folder structure into `pkg` folder - like in every other libs.
+- Renaming / moving folder "ktsets" to standard `pkg/kt_sets` - following pattern of other libs.
+- Separating tests from the code into new folder `tests`. (You can read arguments in [coding-rules-and-best-practices.md](agents/coding-rules-and-best-practices.md))
+- Renamed `Set.GetAll()` → `Set.AsSlice()` (clearer vs new `All()` iterator; no deprecated alias)
 
-Fixes:
+New features:
 - Applying new Keytiles lib standards
   - Introducing constant `LIB_NAME`
   - Based on the above introducing constants `PACKAGE_NAME` in all packages - used as a prefix for kt_errors.Fault sources and Logging
+- Improvements to "no panic raised ever" direction - added new test cases to explicitly verify scenarios.
+- New methods and possibilities added to Sets and utility helpers:
+  - `RetainAll` (preferred; `RetainsAll` kept as deprecated alias)
+  - `IsSubset`, `IsSuperset`, `IsDisjoint`
+  - `ForEach`, `All()` (`iter.Seq` — iterate without `AsSlice` allocation)
+  - Package `Difference` (non-mutating a − b)
+  - Zero-value `Set` is safe to write to (pointer receivers + lazy map init); `Equals` treats nil/empty map as equal; negative capacity clamped to 0
 
 Upgrades:
 - Golang 1.26.0 is used from now

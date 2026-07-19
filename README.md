@@ -47,7 +47,7 @@ howManyWasRemoved = myStringSet.RemoveAll("one", "four")   // howManyWasRemoved 
 // ---- What is in the Set?
 
 var elements []string
-elements = myStringSet.GetAll() // elements: ["two"]
+elements = myStringSet.AsSlice() // elements: ["two"]
 
 // or Print it? we have .String()
 fmt.Printf("myStringSet: %v", myStringSet.String())

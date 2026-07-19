@@ -337,3 +337,152 @@ func TestSetsUnion(t *testing.T) {
 	require.True(t, set2.Equals(kt_sets.NewSet("c", "d", "e")))
 	require.True(t, union.Equals(kt_sets.NewSet("a", "b", "c", "d", "e")))
 }
+
+// Package Intersection returns a new set and must leave inputs unchanged
+func TestSetsIntersection(t *testing.T) {
+
+	// ---- GIVEN
+	set1 := kt_sets.NewSet("a", "b", "c")
+	set2 := kt_sets.NewSet("c", "d", "e")
+
+	// ---- WHEN
+	intersection := kt_sets.Intersection(set1, set2)
+	// ---- THEN
+	// set1 and set2 not changed
+	require.True(t, set1.Equals(kt_sets.NewSet("a", "b", "c")))
+	require.True(t, set2.Equals(kt_sets.NewSet("c", "d", "e")))
+	require.True(t, intersection.Equals(kt_sets.NewSet("c")))
+}
+
+// RetainAll keeps only listed elements (preferred name for RetainsAll)
+func TestRetainAll(t *testing.T) {
+
+	// ---- GIVEN
+	set := kt_sets.NewSetWithCapacity(100, "a", "b", "c", "d")
+
+	// ---- WHEN
+	howManyWasRemoved, howManyWasRetained := set.RetainAll("b", "d", "a", "e")
+	// ---- THEN
+	require.True(t, set.Equals(kt_sets.NewSet("a", "b", "d")))
+	require.Equal(t, 3, howManyWasRetained)
+	require.Equal(t, 1, howManyWasRemoved)
+
+}
+
+// Package Difference returns a−b and leaves inputs unchanged
+func TestSetsDifference(t *testing.T) {
+
+	// ---- GIVEN
+	set1 := kt_sets.NewSet("a", "b", "c")
+	set2 := kt_sets.NewSet("c", "d", "e")
+
+	// ---- WHEN
+	diff := kt_sets.Difference(set1, set2)
+	// ---- THEN
+	require.True(t, set1.Equals(kt_sets.NewSet("a", "b", "c")))
+	require.True(t, set2.Equals(kt_sets.NewSet("c", "d", "e")))
+	require.True(t, diff.Equals(kt_sets.NewSet("a", "b")))
+
+}
+
+// IsSubset reports whether every element of the receiver is in the other set
+func TestIsSubset(t *testing.T) {
+
+	// ---- GIVEN
+	small := kt_sets.NewSet("a", "b")
+	large := kt_sets.NewSet("a", "b", "c")
+	other := kt_sets.NewSet("x", "y")
+	empty := kt_sets.NewSet[string]()
+
+	// ---- WHEN-THEN
+	require.True(t, small.IsSubset(large))
+	require.False(t, large.IsSubset(small))
+	require.False(t, small.IsSubset(other))
+	require.True(t, empty.IsSubset(large))
+	require.True(t, empty.IsSubset(empty))
+	require.True(t, small.IsSubset(small))
+
+}
+
+// IsSuperset reports whether the receiver contains every element of the other set
+func TestIsSuperset(t *testing.T) {
+
+	// ---- GIVEN
+	small := kt_sets.NewSet("a", "b")
+	large := kt_sets.NewSet("a", "b", "c")
+	other := kt_sets.NewSet("x", "y")
+	empty := kt_sets.NewSet[string]()
+
+	// ---- WHEN-THEN
+	require.True(t, large.IsSuperset(small))
+	require.False(t, small.IsSuperset(large))
+	require.False(t, small.IsSuperset(other))
+	require.True(t, large.IsSuperset(empty))
+	require.True(t, empty.IsSuperset(empty))
+	require.True(t, small.IsSuperset(small))
+	// mirrors subset from the other side
+	require.Equal(t, large.IsSuperset(small), small.IsSubset(large))
+
+}
+
+// IsDisjoint reports whether the two sets share no elements
+func TestIsDisjoint(t *testing.T) {
+
+	// ---- GIVEN
+	set1 := kt_sets.NewSet("a", "b")
+	set2 := kt_sets.NewSet("c", "d")
+	set3 := kt_sets.NewSet("b", "c")
+	empty := kt_sets.NewSet[string]()
+
+	// ---- WHEN-THEN
+	require.True(t, set1.IsDisjoint(set2))
+	require.True(t, set2.IsDisjoint(set1))
+	require.False(t, set1.IsDisjoint(set3))
+	require.True(t, set1.IsDisjoint(empty))
+	require.True(t, empty.IsDisjoint(empty))
+
+}
+
+// ForEach visits each element; returning false from the callback stops early
+func TestForEach(t *testing.T) {
+
+	// ---- GIVEN
+	set := kt_sets.NewSet("a", "b", "c")
+
+	// ---- WHEN
+	seen := kt_sets.NewSet[string]()
+	set.ForEach(func(element string) bool {
+		seen.Add(element)
+		return true
+	})
+	// ---- THEN
+	require.True(t, seen.Equals(set))
+
+	// ---- WHEN
+	// early stop after first visit
+	visitCount := 0
+	set.ForEach(func(element string) bool {
+		visitCount++
+		return false
+	})
+	// ---- THEN
+	require.Equal(t, 1, visitCount)
+
+}
+
+// All returns an iter.Seq that yields the same membership as AsSlice (order not guaranteed)
+func TestAllIterSeq(t *testing.T) {
+
+	// ---- GIVEN
+	set := kt_sets.NewSet("a", "b", "c")
+
+	// ---- WHEN
+	collected := kt_sets.NewSet[string]()
+	for element := range set.All() {
+		collected.Add(element)
+	}
+	// ---- THEN
+	require.True(t, collected.Equals(set))
+	require.Equal(t, set.Size(), collected.Size())
+
+}

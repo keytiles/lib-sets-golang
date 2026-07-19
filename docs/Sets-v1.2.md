@@ -7,6 +7,7 @@
 - Package: `github.com/keytiles/lib-sets-golang/v2/pkg/kt_sets`
 - Related library release: 2.0.0
 - Feature doc version: 1.2
+- Related development plan (Sets v2.0 enhancement): [development-plans/v2.0.0/review-enhancement-Sets-v2.0-plan.md](../development-plans/v2.0.0/review-enhancement-Sets-v2.0-plan.md)
 
 ## What changed vs previous doc version
 
