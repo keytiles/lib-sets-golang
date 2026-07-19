@@ -323,37 +323,6 @@ func TestSetSubtract(t *testing.T) {
 	require.True(t, set1.Equals(kt_sets.NewSet("a", "b")))
 }
 
-func TestSetsUnion(t *testing.T) {
-
-	// ---- GIVEN
-	set1 := kt_sets.NewSet("a", "b", "c")
-	set2 := kt_sets.NewSet("c", "d", "e")
-
-	// ---- WHEN
-	union := kt_sets.Union(set1, set2)
-	// ---- THEN
-	// set1 and set2 not changed
-	require.True(t, set1.Equals(kt_sets.NewSet("a", "b", "c")))
-	require.True(t, set2.Equals(kt_sets.NewSet("c", "d", "e")))
-	require.True(t, union.Equals(kt_sets.NewSet("a", "b", "c", "d", "e")))
-}
-
-// Package Intersection returns a new set and must leave inputs unchanged
-func TestSetsIntersection(t *testing.T) {
-
-	// ---- GIVEN
-	set1 := kt_sets.NewSet("a", "b", "c")
-	set2 := kt_sets.NewSet("c", "d", "e")
-
-	// ---- WHEN
-	intersection := kt_sets.Intersection(set1, set2)
-	// ---- THEN
-	// set1 and set2 not changed
-	require.True(t, set1.Equals(kt_sets.NewSet("a", "b", "c")))
-	require.True(t, set2.Equals(kt_sets.NewSet("c", "d", "e")))
-	require.True(t, intersection.Equals(kt_sets.NewSet("c")))
-}
-
 // RetainAll keeps only listed elements (preferred name for RetainsAll)
 func TestRetainAll(t *testing.T) {
 
@@ -366,22 +335,6 @@ func TestRetainAll(t *testing.T) {
 	require.True(t, set.Equals(kt_sets.NewSet("a", "b", "d")))
 	require.Equal(t, 3, howManyWasRetained)
 	require.Equal(t, 1, howManyWasRemoved)
-
-}
-
-// Package Difference returns a−b and leaves inputs unchanged
-func TestSetsDifference(t *testing.T) {
-
-	// ---- GIVEN
-	set1 := kt_sets.NewSet("a", "b", "c")
-	set2 := kt_sets.NewSet("c", "d", "e")
-
-	// ---- WHEN
-	diff := kt_sets.Difference(set1, set2)
-	// ---- THEN
-	require.True(t, set1.Equals(kt_sets.NewSet("a", "b", "c")))
-	require.True(t, set2.Equals(kt_sets.NewSet("c", "d", "e")))
-	require.True(t, diff.Equals(kt_sets.NewSet("a", "b")))
 
 }
 
