@@ -2,9 +2,9 @@
 
 Slim Go `Set` / `ConcurrentSet` for comparable element types — zero third-party dependencies, compile-time type safety.
 
-Package: [`pkg/kt_sets`](pkg/kt_sets) (`kt_sets.Set[T comparable]`, `kt_sets.ConcurrentSet[T comparable]`).
+Package: [`pkg/kt_sets`](pkg/kt_sets) (`kt_sets.Set[T comparable]`, `kt_sets.ConcurrentSet[T comparable]`, shared `kt_sets.ISet[T comparable]`).
 
-Full API notes: [docs/Sets-v2.0.md](docs/Sets-v2.0.md)
+Full API notes: [docs/Sets-v2.0.md](docs/Sets-v2.0.md) · package helpers: [docs/SetsFunctions-v2.0.md](docs/SetsFunctions-v2.0.md)
 
 # How to use
 
@@ -58,7 +58,7 @@ other := kt_sets.NewSet[string]("apple", "orange")
 myStringSet.Union(other)
 myStringSet.Subtract(other)
 
-// Mutating a clone requires an addressable variable (pointer receivers)
+// Mutating a clone (Clone returns ISet)
 cloned := myStringSet.Clone()
 cloned.Intersect(other)
 
@@ -67,7 +67,7 @@ cloned.Intersect(other)
 _ = myStringSet.IsSubset(kt_sets.NewSet("two", "extra"))
 _ = myStringSet.IsDisjoint(kt_sets.NewSet("zzz"))
 
-// ---- Non-mutating helpers (inputs unchanged)
+// ---- Non-mutating helpers (ISet in; Union → *Set, ConcurrentUnion → *ConcurrentSet)
 
 unionSet := kt_sets.Union(myStringSet, other, kt_sets.NewSet[string]("strawberry"))
 diffSet := kt_sets.Difference(unionSet, myStringSet)
@@ -86,9 +86,9 @@ for s := range myStringSet.All() {
 
 shared := kt_sets.NewConcurrentSet[string]("a", "b")
 shared.Add("c")
-plain := shared.ToSet()                 // independent snapshot
+plain := shared.ToSet()                 // independent *Set snapshot
 again := plain.ToConcurrentSet()        // reverse bridge
-_ = again
+_ = kt_sets.ConcurrentUnion(myStringSet, shared)
 ```
 
 # Other libraries

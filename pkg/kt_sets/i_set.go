@@ -2,6 +2,7 @@ package kt_sets
 
 import "iter"
 
+// ISet is the shared set surface implemented by *Set and *ConcurrentSet.
 type ISet[T comparable] interface {
 	String() string
 	Clone(capacity ...int) ISet[T]
@@ -27,3 +28,9 @@ type ISet[T comparable] interface {
 	Union(other ISet[T])
 	Intersect(other ISet[T])
 }
+
+// Compile-time checks that both concretes implement ISet.
+var (
+	_ ISet[string] = (*Set[string])(nil)
+	_ ISet[string] = (*ConcurrentSet[string])(nil)
+)

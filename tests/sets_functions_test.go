@@ -70,7 +70,7 @@ func TestSetsUnion(t *testing.T) {
 	var zero kt_sets.Set[string]
 	seeded := kt_sets.NewSet("p")
 	// ---- WHEN
-	fromZero := kt_sets.Union(zero, seeded)
+	fromZero := kt_sets.Union(&zero, seeded)
 	// ---- THEN
 	require.True(t, fromZero.Equals(kt_sets.NewSet("p")))
 	require.True(t, zero.IsEmpty())
@@ -169,7 +169,7 @@ func TestSetsIntersection(t *testing.T) {
 	var zero kt_sets.Set[string]
 	other := kt_sets.NewSet("q")
 	// ---- WHEN
-	fromZero := kt_sets.Intersection(zero, other)
+	fromZero := kt_sets.Intersection(&zero, other)
 	// ---- THEN
 	require.True(t, fromZero.IsEmpty())
 }
@@ -241,28 +241,122 @@ func TestSetsDifference(t *testing.T) {
 	var zero kt_sets.Set[string]
 	other := kt_sets.NewSet("r")
 	// ---- WHEN
-	fromZero := kt_sets.Difference(zero, other)
+	fromZero := kt_sets.Difference(&zero, other)
 	// ---- THEN
 	require.True(t, fromZero.IsEmpty())
 }
 
-// ConcurrentSet is not accepted by package helpers; ToSet() snapshot is the supported bridge
-func TestSetsFunctionsViaConcurrentSetToSet(t *testing.T) {
+// ConcurrentSet implements ISet — can be passed directly to package helpers (result is still *Set)
+func TestSetsFunctionsWithConcurrentSetInputs(t *testing.T) {
 
 	// ---- GIVEN
 	cs1 := kt_sets.NewConcurrentSet("x", "y", "z")
 	cs2 := kt_sets.NewConcurrentSet("y", "z", "w")
 
 	// ---- WHEN
-	union := kt_sets.Union(cs1.ToSet(), cs2.ToSet())
-	inter := kt_sets.Intersection(cs1.ToSet(), cs2.ToSet())
-	diff := kt_sets.Difference(cs1.ToSet(), cs2.ToSet())
+	union := kt_sets.Union(cs1, cs2)
+	inter := kt_sets.Intersection(cs1, cs2)
+	diff := kt_sets.Difference(cs1, cs2)
 
 	// ---- THEN
 	require.True(t, union.Equals(kt_sets.NewSet("x", "y", "z", "w")))
 	require.True(t, inter.Equals(kt_sets.NewSet("y", "z")))
 	require.True(t, diff.Equals(kt_sets.NewSet("x")))
-	// ConcurrentSets themselves unchanged
 	require.True(t, cs1.Equals(kt_sets.NewConcurrentSet("x", "y", "z")))
 	require.True(t, cs2.Equals(kt_sets.NewConcurrentSet("y", "z", "w")))
+}
+
+// Mixed *Set and *ConcurrentSet inputs; Union/Intersection/Difference still return *Set
+func TestSetsFunctionsMixedInputs(t *testing.T) {
+
+	// ---- GIVEN
+	plain := kt_sets.NewSet("a", "b", "c")
+	concurrent := kt_sets.NewConcurrentSet("c", "d")
+
+	// ---- WHEN
+	union := kt_sets.Union(plain, concurrent)
+	inter := kt_sets.Intersection(plain, concurrent)
+	diff := kt_sets.Difference(plain, concurrent)
+
+	// ---- THEN
+	require.True(t, union.Equals(kt_sets.NewSet("a", "b", "c", "d")))
+	require.True(t, inter.Equals(kt_sets.NewSet("c")))
+	require.True(t, diff.Equals(kt_sets.NewSet("a", "b")))
+	require.True(t, plain.Equals(kt_sets.NewSet("a", "b", "c")))
+	require.True(t, concurrent.Equals(kt_sets.NewConcurrentSet("c", "d")))
+}
+
+func TestConcurrentSetsUnion(t *testing.T) {
+
+	/* Scenario 1
+	   two ConcurrentSets → *ConcurrentSet result; inputs unchanged
+	*/
+
+	// ---- GIVEN
+	cs1 := kt_sets.NewConcurrentSet("a", "b", "c")
+	cs2 := kt_sets.NewConcurrentSet("c", "d", "e")
+
+	// ---- WHEN
+	union := kt_sets.ConcurrentUnion(cs1, cs2)
+	// ---- THEN
+	require.True(t, union.Equals(kt_sets.NewConcurrentSet("a", "b", "c", "d", "e")))
+	require.True(t, cs1.Equals(kt_sets.NewConcurrentSet("a", "b", "c")))
+	require.True(t, cs2.Equals(kt_sets.NewConcurrentSet("c", "d", "e")))
+
+	/* Scenario 2
+	   empty args → empty ConcurrentSet
+	*/
+
+	// ---- WHEN
+	empty := kt_sets.ConcurrentUnion[string]()
+	// ---- THEN
+	require.True(t, empty.IsEmpty())
+
+	/* Scenario 3
+	   mixed inputs still yield ConcurrentSet
+	*/
+
+	// ---- GIVEN
+	plain := kt_sets.NewSet("x")
+	concurrent := kt_sets.NewConcurrentSet("y")
+	// ---- WHEN
+	mixed := kt_sets.ConcurrentUnion(plain, concurrent)
+	mixed.Add("z")
+	// ---- THEN
+	require.True(t, mixed.Equals(kt_sets.NewConcurrentSet("x", "y", "z")))
+	require.True(t, plain.Equals(kt_sets.NewSet("x")))
+	require.True(t, concurrent.Equals(kt_sets.NewConcurrentSet("y")))
+}
+
+func TestConcurrentSetsIntersection(t *testing.T) {
+
+	// ---- GIVEN
+	cs1 := kt_sets.NewConcurrentSet("a", "b", "c")
+	cs2 := kt_sets.NewConcurrentSet("c", "d", "e")
+
+	// ---- WHEN
+	inter := kt_sets.ConcurrentIntersection(cs1, cs2)
+	// ---- THEN
+	require.True(t, inter.Equals(kt_sets.NewConcurrentSet("c")))
+	require.True(t, cs1.Equals(kt_sets.NewConcurrentSet("a", "b", "c")))
+	require.True(t, cs2.Equals(kt_sets.NewConcurrentSet("c", "d", "e")))
+
+	// ---- WHEN
+	empty := kt_sets.ConcurrentIntersection[string]()
+	// ---- THEN
+	require.True(t, empty.IsEmpty())
+}
+
+func TestConcurrentSetsDifference(t *testing.T) {
+
+	// ---- GIVEN
+	cs1 := kt_sets.NewConcurrentSet("a", "b", "c")
+	cs2 := kt_sets.NewConcurrentSet("c", "d", "e")
+
+	// ---- WHEN
+	diff := kt_sets.ConcurrentDifference(cs1, cs2)
+	// ---- THEN
+	require.True(t, diff.Equals(kt_sets.NewConcurrentSet("a", "b")))
+	require.True(t, cs1.Equals(kt_sets.NewConcurrentSet("a", "b", "c")))
+	require.True(t, cs2.Equals(kt_sets.NewConcurrentSet("c", "d", "e")))
 }
